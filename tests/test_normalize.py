@@ -4,7 +4,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from briefing.normalize import (  # noqa: E402
-    KEEP, LOOKBACK, clean_text, dedupe, make_item, normalize_url, select_new, update_seen,
+    KEEP, LOOKBACK, clean_text, dedupe, make_item, normalize_url, select_new, tidy_summary, update_seen,
 )
 
 NOW = 1_795_000_000  # 고정 시각 (2026-11)
@@ -38,6 +38,28 @@ def test_cves_extracted_uppercase_unique():
 
 def test_clean_text_strips_tags_and_entities():
     assert clean_text("<p>랜섬웨어&nbsp;<b>경고</b></p>\n") == "랜섬웨어 경고"
+
+
+def test_boannews_glued_sentences_split():
+    assert tidy_summary("3건이 유출됐다.새빛회계법인은 밝혔다.") == "3건이 유출됐다. 새빛회계법인은 밝혔다."
+    assert tidy_summary("버전 3.5.1로 올렸다.") == "버전 3.5.1로 올렸다."  # 숫자는 건드리지 않음
+
+
+def test_kisa_notice_keeps_only_description():
+    text = ("□ 개요 o TeamViewer社는 보안 업데이트 발표 [1] o 최신 버전으로 업데이트 권고 "
+            "□ 설명 o Full Client의 Out-of-bounds Write 취약점(CVE-2026-125688) o 원격 코드 실행 가능 "
+            "□ 영향을 받는 버전 o 15.70 이전")
+    assert tidy_summary(text) == "Full Client의 Out-of-bounds Write 취약점(CVE-2026-125688) · 원격 코드 실행 가능"
+
+
+def test_kisa_cves_kept_from_whole_notice():
+    it = make_item("KISA", "제목", "https://example.com/k", NOW, "□ 개요 o CVE-2026-12345 □ 설명 o 내용")
+    assert it["cves"] == ["CVE-2026-12345"] and it["summary"] == "내용"
+
+
+def test_securityweek_footer_removed():
+    text = "Experts commented on PQC. The post Industry Reactions appeared first on SecurityWeek."
+    assert tidy_summary(text) == "Experts commented on PQC."
 
 
 def test_second_run_finds_nothing_new():  # Phase 1 검증 기준

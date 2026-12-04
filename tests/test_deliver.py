@@ -43,15 +43,44 @@ def test_long_list_split_in_order_under_limit():  # Phase 2 검증 기준 (5,000
     assert "\n".join(messages) == "\n".join(lines)  # 순서·내용 그대로
 
 
+def result(urgent=(), main=(), domestic=(), more=(), hidden=0, total=0):
+    sections = {"긴급": list(urgent), "주요": list(main), "국내": list(domestic)}
+    return {"sections": sections, "more": list(more), "hidden": hidden, "total": total,
+            "selected": len(urgent) + len(main) + len(domestic)}
+
+
+def group(others=0, **kw):
+    return {"item": {**item(**{k: v for k, v in kw.items() if k != "summary"}),
+                     "summary": kw.get("summary", "")}, "others": others}
+
+
 def test_empty_briefing_says_nothing_new():
-    [msg] = d.build_messages([], [], NOW)
+    [msg] = d.build_messages(result(), [], NOW)
     assert "신규 0건" in msg
     assert "특이사항 없음" in msg
 
 
 def test_failed_sources_listed():
-    [msg] = d.build_messages([item()], [("보안뉴스", "Timeout")], NOW)
+    [msg] = d.build_messages(result(more=[item()], total=1), [("보안뉴스", "Timeout")], NOW)
     assert "수집 실패: 보안뉴스" in msg
+
+
+def test_sections_numbered_in_order_with_summary():
+    r = result(urgent=[group(title="KEV 항목", others=2, summary="요약 <script>")],
+               domestic=[group(title="KISA 공지")], total=5)
+    [msg] = d.build_messages(r, [], NOW)
+    assert msg.index("[긴급]") < msg.index("[국내]")
+    assert "1. " in msg and "2. " in msg
+    assert "외 2곳" in msg
+    assert "요약 &lt;script&gt;" in msg   # 요약도 이스케이프
+    assert "[주요]" not in msg            # 빈 구역은 생략
+
+
+def test_summary_shortened_at_word_boundary():
+    text = "word " * 60  # 300자
+    short = d.shorten(text.strip())
+    assert len(short) <= d.SUMMARY_LEN + 1
+    assert short.endswith("word…")
 
 
 def test_connection_error_does_not_leak_token(monkeypatch):

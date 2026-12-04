@@ -1,4 +1,4 @@
-"""브리핑 메시지를 만들고 텔레그램으로 보낸다. Phase 2: 제목+링크 목록."""
+"""브리핑 메시지를 만들고 텔레그램으로 보낸다."""
 import html
 import time
 from datetime import datetime, timedelta, timezone
@@ -10,15 +10,37 @@ LIMIT = 4000   # 텔레그램 한도 4,096자보다 조금 여유 있게 (태그
 TIMEOUT = 15   # 초
 RETRIES = 3
 KST = timezone(timedelta(hours=9))
+SUMMARY_LEN = 150
+SECTIONS = [("긴급", "[긴급] 실제 악용 취약점"), ("주요", "[주요] 위협·사고"), ("국내", "[국내] 기관 공지·정책")]
+
+
+def link(it):
+    """외부 텍스트는 모두 HTML 이스케이프한다. 링크는 http(s)만 허용."""
+    title = html.escape(it["title"])
+    if it["url"].startswith(("https://", "http://")):
+        return f'<a href="{html.escape(it["url"], quote=True)}">{title}</a>'
+    return title
 
 
 def format_item(it):
-    """외부 텍스트는 모두 HTML 이스케이프한다. 링크는 http(s)만 허용."""
-    title = html.escape(it["title"])
-    source = html.escape(it["source"])
-    if it["url"].startswith(("https://", "http://")):
-        return f'• <a href="{html.escape(it["url"], quote=True)}">{title}</a> <i>({source})</i>'
-    return f"• {title} <i>({source})</i>"
+    return f"• {link(it)} <i>({html.escape(it['source'])})</i>"
+
+
+def shorten(text, limit=SUMMARY_LEN):
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    space = cut.rfind(" ")
+    return (cut[:space] if space > limit // 2 else cut) + "…"
+
+
+def format_group(no, group):
+    it = group["item"]
+    others = f", 외 {group['others']}곳" if group["others"] else ""
+    lines = [f"{no}. {link(it)} <i>({html.escape(it['source'])}{others})</i>"]
+    if it["summary"]:
+        lines.append(f"   {html.escape(shorten(it['summary']))}")
+    return lines
 
 
 def split_lines(lines, limit=LIMIT):
@@ -35,10 +57,25 @@ def split_lines(lines, limit=LIMIT):
     return messages
 
 
-def build_messages(items, failed, now):
-    header = f"<b>[보안 브리핑] {datetime.fromtimestamp(now, KST):%Y-%m-%d %H:%M}</b> · 신규 {len(items)}건"
-    lines = [header, ""]
-    lines += [format_item(it) for it in items] if items else ["오늘은 특이사항 없음"]
+def build_messages(result, failed, now):
+    """result는 rank.select()의 결과."""
+    lines = [
+        f"<b>[보안 브리핑] {datetime.fromtimestamp(now, KST):%Y-%m-%d %H:%M}</b>",
+        f"신규 {result['total']}건 중 {result['selected']}건 선별",
+    ]
+    no = 0
+    for key, title in SECTIONS:
+        if result["sections"][key]:
+            lines += ["", f"<b>{title}</b>"]
+            for group in result["sections"][key]:
+                no += 1
+                lines += format_group(no, group)
+    if result["more"]:
+        lines += ["", "<b>[더 보기]</b>"] + [format_item(it) for it in result["more"]]
+        if result["hidden"]:
+            lines.append(f"… 외 {result['hidden']}건")
+    if not no and not result["more"]:
+        lines += ["", "오늘은 특이사항 없음"]
     if failed:
         lines += ["", "수집 실패: " + ", ".join(html.escape(name) for name, _ in failed)]
     return split_lines(lines)
