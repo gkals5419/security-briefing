@@ -1,4 +1,4 @@
-# Phase 1: 수집·정규화·중복 제거를 실제 데이터로 확인한다 (수동 실행 전용).
+# 브리핑 실행 (현재 수동 실행 전용).
 # Phase 4에서 매일 19:00 KST 스케줄과 seen.json 저장을 붙인다.
 name: briefing
 
@@ -19,7 +19,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q tests
-      - name: 첫 번째 실행
-        run: python main.py
-      - name: 두 번째 실행 (신규 0건이어야 함)
-        run: python main.py
+      - run: python main.py
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
