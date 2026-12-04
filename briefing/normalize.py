@@ -9,6 +9,7 @@ CVE_RE = re.compile(r"CVE-\d{4}-\d{4,}", re.IGNORECASE)
 TAG_RE = re.compile(r"<[^>]+>")
 KISA_DESC = re.compile(r"□\s*설명\s*(.*?)\s*(?:□|$)")           # KISA 공지의 '설명' 부분
 KISA_BULLET = re.compile(r"(?:^|\s+)o\s+")                      # KISA 공지의 'o ' 글머리
+KISA_REF = re.compile(r"\s*\\?\[\d+\\?\]")                       # KISA 참고 번호: [1], \[17\]
 SENTENCE_GLUE = re.compile(r"([다요]\.)(?=[^\s\d.,\"'”’)\]])")   # 보안뉴스: "유출됐다.새빛…"
 FEED_FOOTER = re.compile(r"\s*The post .+? appeared first on .+$")  # SecurityWeek 꼬리말
 
@@ -36,7 +37,7 @@ def tidy_summary(text):
     """피드별 요약문 버릇을 정리한다."""
     m = KISA_DESC.search(text)
     if m:
-        text = KISA_BULLET.sub(" · ", m.group(1)).strip(" ·")
+        text = KISA_BULLET.sub(" · ", KISA_REF.sub("", m.group(1))).strip(" ·")
     text = FEED_FOOTER.sub("", text)
     return SENTENCE_GLUE.sub(r"\1 ", text).strip()
 

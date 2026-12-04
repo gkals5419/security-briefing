@@ -1,8 +1,8 @@
 """규칙 점수로 기사를 고르고 긴급·주요·국내 구역으로 나눈다 (기획안 '3단계 점수 규칙')."""
 import re
 
-TOP = 10   # 본문에 싣는 최대 묶음 수 (긴급은 항상 포함)
-MORE = 10  # [더 보기]에 싣는 최대 건수
+QUOTA = {"주요": 6, "국내": 4}  # 구역별 본문 최대 묶음 수 (긴급은 전부 포함)
+MORE = 10                      # [더 보기]에 싣는 최대 건수
 
 
 def _kw(*words):
@@ -11,11 +11,11 @@ def _kw(*words):
     return re.compile("|".join(parts), re.IGNORECASE)
 
 
-EXPLOITED = _kw("zero-day", "0-day", "zero day", "actively exploited", "exploited in the wild",
-                "제로데이", "악용")
+EXPLOITED = _kw("zero-day", "0-day", "zero day", "exploit", "exploited", "exploiting", "in the wild",
+                "under active attack", "제로데이", "악용")
 INTEREST = {  # 4개 그룹 동일 가중치
-    "웹 취약점": _kw("XSS", "cross-site scripting", "SQL injection", "SQLi", "RCE",
-                   "remote code execution", "authentication bypass", "auth bypass",
+    "웹 취약점": _kw("XSS", "cross-site scripting", "SQL injection", "SQLi", "RCE", "code execution",
+                   "command injection", "path traversal", "authentication bypass", "auth bypass",
                    "원격 코드 실행", "인증 우회"),
     "랜섬웨어": _kw("ransomware", "extortion", "랜섬웨어"),
     "개인정보 유출": _kw("data breach", "breach", "leak", "leaked", "유출"),
@@ -64,15 +64,15 @@ def score_group(group, srcs):
     return {"item": rep, "others": len(sources) - 1, "score": score, "section": section}
 
 
-def select(items, sources, top=TOP, more=MORE):
+def select(items, sources, quota=QUOTA, more=MORE):
     srcs = {s["name"]: s for s in sources}
     weight = lambda it: srcs.get(it["source"], {}).get("weight", 0)  # noqa: E731
     groups = [score_group(g, srcs) for g in group_by_cve(items, weight)]
     groups.sort(key=lambda g: (g["score"], g["item"]["published"]), reverse=True)
 
-    urgent = [g for g in groups if g["section"] == "긴급"]
-    rest = [g for g in groups if g["section"] != "긴급" and g["score"] > 0]
-    body = urgent + rest[:max(0, top - len(urgent))]
+    body = [g for g in groups if g["section"] == "긴급"]
+    for name, limit in quota.items():
+        body += [g for g in groups if g["section"] == name and g["score"] > 0][:limit]
     leftover = [g["item"] for g in groups if g not in body and g["score"] >= 0]
 
     return {

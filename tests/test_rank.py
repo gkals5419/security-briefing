@@ -30,7 +30,16 @@ def test_kev_always_urgent_even_with_many_others():  # Phase 3 검증 기준
     items += [it("KEV", "CVE-2026-0001 Example RCE"), it("KEV", "CVE-2026-0002 Example Bypass")]
     r = select(items, SOURCES)
     assert len(r["sections"]["긴급"]) == 2
-    assert r["selected"] == 10
+    assert len(r["sections"]["주요"]) == 6  # 구역 한도
+
+
+def test_kisa_notices_capped_so_main_news_keeps_room():
+    items = [it("KISA", f"제품{i} 보안 업데이트 권고") for i in range(7)]
+    items.append(it("BC", "Hackers now exploiting critical Veeam flaws"))
+    r = select(items, SOURCES)
+    assert len(r["sections"]["국내"]) == 4
+    assert [g["item"]["source"] for g in r["sections"]["주요"]] == ["BC"]
+    assert len(r["more"]) == 3
 
 
 def test_same_input_same_result():  # Phase 3 검증 기준

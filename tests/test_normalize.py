@@ -47,7 +47,7 @@ def test_boannews_glued_sentences_split():
 
 def test_kisa_notice_keeps_only_description():
     text = ("□ 개요 o TeamViewer社는 보안 업데이트 발표 [1] o 최신 버전으로 업데이트 권고 "
-            "□ 설명 o Full Client의 Out-of-bounds Write 취약점(CVE-2026-125688) o 원격 코드 실행 가능 "
+            "□ 설명 o Full Client의 Out-of-bounds Write 취약점(CVE-2026-125688) [1][2] o 원격 코드 실행 가능 \\[17\\] "
             "□ 영향을 받는 버전 o 15.70 이전")
     assert tidy_summary(text) == "Full Client의 Out-of-bounds Write 취약점(CVE-2026-125688) · 원격 코드 실행 가능"
 
