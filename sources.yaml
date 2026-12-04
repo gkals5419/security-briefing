@@ -1,0 +1,49 @@
+# 브리핑에 쓸 피드 목록.
+# 2026-12-04 verify_feeds.py로 확인함. 보안뉴스 새 주소 2개는 다음 실행에서 확인 필요.
+# type: rss = RSS/Atom 피드, kev = CISA KEV JSON
+
+sources:
+  # --- 국내 ---
+  # 보안뉴스: 옛 주소(media/news_rss.xml)는 홈으로 리다이렉트돼 폐기.
+  # 홍보성 기사가 많은 '비즈니스' 분류를 피하려고 사건·사고, 공공·정책만 쓴다.
+  - name: 보안뉴스 사건·사고
+    type: rss
+    url: https://www.boannews.com/rss/S1N2.xml
+    lang: ko
+
+  - name: 보안뉴스 공공·정책
+    type: rss
+    url: https://www.boannews.com/rss/S1N3.xml
+    lang: ko
+
+  - name: KISA 보호나라 보안공지
+    type: rss
+    url: https://knvd.krcert.or.kr/rss/security/notice
+    lang: ko
+
+  # --- 해외 ---
+  - name: The Hacker News
+    type: rss
+    url: https://feeds.feedburner.com/TheHackersNews
+    lang: en
+
+  - name: BleepingComputer
+    type: rss
+    url: https://www.bleepingcomputer.com/feed/
+    lang: en
+
+  - name: SecurityWeek
+    type: rss
+    url: https://www.securityweek.com/feed/
+    lang: en
+
+  - name: Dark Reading
+    type: rss
+    url: https://www.darkreading.com/rss.xml
+    lang: en
+
+  # --- 취약점 ---
+  - name: CISA KEV
+    type: kev
+    url: https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json
+    lang: en
