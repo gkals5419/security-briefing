@@ -1,12 +1,22 @@
-# 브리핑 실행 (현재 수동 실행 전용).
-# Phase 4에서 매일 19:00 KST 스케줄과 seen.json 저장을 붙인다.
+# 매일 19:07 KST(10:07 UTC)에 브리핑을 보내고, 보낸 기사 기록(state/seen.json)을 커밋한다.
+# 정각에는 GitHub 스케줄이 몰려 지연·누락이 잦아서 7분으로 비켜 잡았다. (KST는 서머타임이 없어 UTC 고정으로 충분)
 name: briefing
 
 on:
+  schedule:
+    - cron: "7 10 * * *"
   workflow_dispatch:
+    inputs:
+      fail_test:
+        description: "실패 알림 테스트 (브리핑을 보내지 않고 일부러 실패시킴)"
+        type: boolean
+        default: false
 
 permissions:
-  contents: read
+  contents: write  # seen.json 커밋용
+
+concurrency:
+  group: briefing  # 두 실행이 겹쳐 같은 기사를 두 번 보내지 않게
 
 jobs:
   run:
@@ -19,7 +29,33 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements.txt pytest
       - run: python -m pytest -q tests
+
+      - name: 실패 알림 테스트
+        if: ${{ inputs.fail_test }}
+        run: exit 1
+
       - run: python main.py
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+
+      - name: 보낸 기사 기록 저장
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add state/seen.json
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "기록: 보낸 기사 $(TZ=Asia/Seoul date +%F)"
+          git pull --rebase
+          git push
+
+      - name: 실패 알림
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -sS -o /dev/null --fail -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=⚠️ 보안 브리핑 실행 실패 (${{ github.event_name }}) 로그: ${RUN_URL}"
